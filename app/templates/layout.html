@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Corporate asset tracking and management platform." />
+  <title>{{ title }} - Asset Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div style="min-height:100vh; display:flex; flex-direction:column;">
+
+    <!-- ── Header ───────────────────────────────────────── -->
+    <header class="glass-header">
+      <div class="page-wrap">
+        <div class="header-inner">
+          <!-- Brand -->
+          <div class="header-left">
+            <!-- Mobile menu toggle -->
+            {% if user %}
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu" onclick="toggleMobileMenu()">
+              <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <line x1="3" y1="6"  x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            {% endif %}
+            <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;flex-shrink:0;box-shadow:0 4px 12px rgba(79,70,229,0.3);">AM</div>
+            <div>
+              <div style="font-weight:700;font-size:14px;color:#0f172a;line-height:1.2;">Asset Management</div>
+              <div style="font-size:11px;color:#94a3b8;line-height:1.2;">Corporate asset tracking</div>
+            </div>
+          </div>
+
+          <!-- Right side: user info + logout -->
+          <div class="header-right">
+            {% if user %}
+            <div class="header-user-text" style="text-align:right;">
+              <div style="font-size:13px;font-weight:600;color:#0f172a;line-height:1.2;">{{ user.full_name or user.email }}</div>
+              <div style="font-size:11px;color:#94a3b8;line-height:1.4;">{{ user.role.value | upper }}</div>
+            </div>
+            <form method="post" action="/logout">
+              <button class="btn btn-secondary btn-sm" type="submit">Logout</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- ── Desktop nav tabs ──────────────────────── -->
+        {% if user %}
+        <nav class="nav-tabs-wrap" id="navTabsWrap" style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:0.85rem;">
+          <a class="tab" href="/dashboard">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            Dashboard
+          </a>
+          
+          {% if user.role.value == 'admin' %}
+            <!-- Admin tabs -->
+            <a class="tab" href="/companies">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              Companies
+            </a>
+            <a class="tab" href="/users">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              Users
+            </a>
+          
+          {% elif user.role.value == 'user' %}
+            <!-- Normal user tabs -->
+            <a class="tab" href="/tickets">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="2" y1="7" x2="22" y2="7"/><path d="M6 15h.01M6 11h.01"/></svg>
+              Tickets
+            </a>
+            <a class="tab" href="/assets">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+              My Assets
+            </a>
+          
+          {% else %}
+            <!-- Company/Owner/Manager tabs -->
+            <a class="tab" href="/users">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              Users
+            </a>
+            <a class="tab" href="/assets">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+              Assets
+            </a>
+            <a class="tab" href="/movements">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              Movements
+            </a>
+            <a class="tab" href="/repairs">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+              Repairs
+            </a>
+            <a class="tab" href="/tickets">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="2" y1="7" x2="22" y2="7"/><path d="M6 15h.01M6 11h.01"/></svg>
+              All Tickets
+            </a>
+          {% endif %}
+        </nav>
+        {% endif %}
+      </div>
+    </header>
+
+    <!-- ── Main content ──────────────────────────────── -->
+    <main style="flex:1;" class="page-wrap" style="padding-top:1.5rem; padding-bottom:3rem;">
+      <div style="padding-top:1.5rem; padding-bottom:3rem;">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+  </div>
+
+  {% block scripts %}{% endblock %}
+
+  <script>
+    // Mobile menu toggle
+    function toggleMobileMenu() {
+      const nav = document.getElementById('navTabsWrap');
+      if (!nav) return;
+      const isOpen = nav.classList.contains('open');
+      if (isOpen) {
+        nav.classList.remove('open');
+        nav.style.display = '';
+      } else {
+        nav.classList.add('open');
+        nav.style.cssText = 'display:flex !important; flex-direction:column; padding-bottom:0.85rem; gap:4px;';
+      }
+    }
+
+    // Mark active tab
+    (function() {
+      const path = window.location.pathname;
+      document.querySelectorAll('.tab').forEach(function(el) {
+        const href = el.getAttribute('href');
+        if (href && (path === href || (href !== '/' && path.startsWith(href)))) {
+          el.classList.add('active');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

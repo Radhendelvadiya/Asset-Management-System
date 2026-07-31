@@ -1,0 +1,214 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-header animate-in">
+  <div>
+    <h1>Asset Repair Log</h1>
+    <p>Track reported issues, repair progress, vendors, and costs.</p>
+  </div>
+  {% if not admin_view and repairs %}
+    <span class="pill pill-amber" style="font-size:13px;padding:6px 14px;">{{ repairs|length }} Record{{ 's' if repairs|length != 1 else '' }}</span>
+  {% endif %}
+</div>
+
+{% if admin_view %}
+  <div class="card animate-in" style="max-width:520px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <svg width="20" height="20" fill="none" stroke="#f59e0b" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span style="font-size:15px;font-weight:700;color:#0f172a;">Admin Notice</span>
+    </div>
+    <p style="color:#475569;font-size:14px;">Platform admin does not belong to a company. Create a company user to log repairs.</p>
+    <a href="/companies" class="btn btn-primary btn-sm" style="margin-top:1rem;">Go to Companies</a>
+  </div>
+
+{% else %}
+  <style>
+    #repairsGrid { display:grid; gap:1.5rem; align-items:start; }
+    @media(min-width:900px){ #repairsGrid { grid-template-columns:280px 1fr; } }
+  </style>
+  <div id="repairsGrid" class="animate-in">
+
+    <!-- Add Repair Form -->
+    <div class="card" style="position:sticky;top:80px;">
+      <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">
+        <svg width="16" height="16" fill="none" stroke="#6366f1" stroke-width="2" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        Add Repair Entry
+      </div>
+      <form method="post" action="/repairs" class="space-y-3">
+        <div>
+          <label class="label" for="rp-asset">Asset</label>
+          <select id="rp-asset" class="input" name="asset_id" required>
+            {% for a in assets %}
+              <option value="{{ a.id }}">{{ a.asset_tag }} — {{ a.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="label" for="rp-status">Status</label>
+          <select id="rp-status" class="input" name="status">
+            {% for s in statuses %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="label" for="rp-vendor">Vendor / Service center</label>
+          <input id="rp-vendor" class="input" name="vendor" placeholder="Authorized service center" />
+        </div>
+        <div>
+          <label class="label" for="rp-cost">Cost</label>
+          <input id="rp-cost" class="input" name="cost" placeholder="e.g. 2500 INR" />
+        </div>
+        <div>
+          <label class="label" for="rp-issue">Issue description</label>
+          <textarea id="rp-issue" class="input" name="issue" rows="3" placeholder="Describe the problem" style="resize:vertical;"></textarea>
+        </div>
+        <div>
+          <label class="label" for="rp-resolution">Resolution</label>
+          <textarea id="rp-resolution" class="input" name="resolution" rows="3" placeholder="Work done / parts replaced" style="resize:vertical;"></textarea>
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Save Entry
+        </button>
+        <p style="font-size:11.5px;color:#94a3b8;line-height:1.5;">💡 Use "reported → in_repair → repaired" for clean history.</p>
+      </form>
+    </div>
+
+    <!-- Repair History Table -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:1rem;">
+        <div style="font-size:15px;font-weight:700;color:#0f172a;">Repair History</div>
+        <a class="btn btn-secondary btn-sm" href="/export/repairs.xlsx">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Excel
+        </a>
+      </div>
+
+      {% if repairs and repairs|length > 0 %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Asset</th>
+                <th>Status</th>
+                <th>Vendor</th>
+                <th>Cost</th>
+                <th>Issue</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in repairs %}
+              {% set a = asset_by_id.get(r.asset_id) %}
+              <tr>
+                <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ r.created_at.strftime("%b %d, %Y") }}</td>
+                <td>
+                  <div style="font-family:monospace;font-weight:600;color:#0f172a;">{{ a.asset_tag if a else ("#" ~ r.asset_id) }}</div>
+                  {% if a %}<div style="font-size:11.5px;color:#94a3b8;">{{ a.name }}</div>{% endif %}
+                </td>
+                <td>
+                  {% set sv = r.status.value | lower %}
+                  {% if sv == 'repaired' %}
+                    <span class="pill pill-green">{{ sv | upper }}</span>
+                  {% elif sv == 'in_repair' %}
+                    <span class="pill pill-amber">{{ sv | upper }}</span>
+                  {% else %}
+                    <span class="pill pill-slate">{{ sv | upper }}</span>
+                  {% endif %}
+                </td>
+                <td style="color:#475569;">{{ r.vendor or "—" }}</td>
+                <td style="color:#475569;white-space:nowrap;">{{ r.cost or "—" }}</td>
+                <td style="color:#64748b;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ r.issue }}">{{ r.issue or "—" }}</td>
+                <td>
+                  <button type="button" class="btn btn-secondary btn-sm"
+                    onclick="openRepairModal('{{ r.id }}', '{{ r.status.value }}', '{{ r.vendor|replace("'", "\\'") }}', '{{ r.cost|replace("'", "\\'") }}', '{{ r.issue|replace("'", "\\'") }}', '{{ r.resolution|replace("'", "\\'") }}')">
+                    Edit
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <svg width="48" height="48" fill="none" stroke="#cbd5e1" stroke-width="1.5" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <p>No repair records yet. Log your first entry using the form.</p>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <style>
+    @media (min-width: 900px) {
+      #repairsGrid { grid-template-columns: 280px 1fr; }
+    }
+  </style>
+
+  <!-- Edit Repair Modal -->
+  <dialog id="repairEditModal" style="padding:0;border:none;border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,0.15);width:90%;max-width:440px;background:#fff;" onclick="handleBackdropClick(event)">
+    <div style="padding:1.5rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;">
+        <div style="font-size:16px;font-weight:700;color:#0f172a;">Update Repair</div>
+        <button type="button" onclick="document.getElementById('repairEditModal').close()" style="background:none;border:none;cursor:pointer;color:#94a3b8;padding:4px;border-radius:8px;display:flex;align-items:center;font-size:20px;line-height:1;" aria-label="Close">&times;</button>
+      </div>
+      <form id="repairEditForm" method="post" action="" class="space-y-3">
+        <div>
+          <label class="label" for="editStatus">Status</label>
+          <select class="input" name="status" id="editStatus">
+            {% for s in statuses %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="label" for="editVendor">Vendor</label>
+          <input class="input" name="vendor" id="editVendor" />
+        </div>
+        <div>
+          <label class="label" for="editCost">Cost</label>
+          <input class="input" name="cost" id="editCost" />
+        </div>
+        <div>
+          <label class="label" for="editIssue">Issue</label>
+          <textarea class="input" name="issue" id="editIssue" rows="2" style="resize:vertical;"></textarea>
+        </div>
+        <div>
+          <label class="label" for="editResolution">Resolution</label>
+          <textarea class="input" name="resolution" id="editResolution" rows="2" style="resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;padding-top:6px;">
+          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="document.getElementById('repairEditModal').close()">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openRepairModal(id, status, vendor, cost, issue, resolution) {
+    document.getElementById('repairEditForm').action = '/repairs/' + id + '/edit';
+    document.getElementById('editStatus').value     = status;
+    document.getElementById('editVendor').value     = vendor;
+    document.getElementById('editCost').value       = cost;
+    document.getElementById('editIssue').value      = issue;
+    document.getElementById('editResolution').value = resolution;
+    document.getElementById('repairEditModal').showModal();
+  }
+
+  function handleBackdropClick(e) {
+    const modal = document.getElementById('repairEditModal');
+    const rect  = modal.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      modal.close();
+    }
+  }
+</script>
+{% endblock %}

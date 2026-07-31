@@ -1,0 +1,251 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-header animate-in">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Quick overview of your asset operations and support tickets.</p>
+  </div>
+  <span class="pill pill-slate" style="font-size:13px;padding:6px 14px;">{{ user.role.value | upper }}</span>
+</div>
+
+<!-- ========== ADMIN DASHBOARD ========== -->
+{% if user.role.value == 'admin' %}
+  <!-- Platform Stats Cards (Admin does NOT see company tickets) -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem;" class="animate-in">
+    <!-- Total Companies -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #3b82f6;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Total Companies</div>
+      <div style="font-size:28px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ stats.total_companies }}</div>
+      <div style="font-size:12px;color:#64748b;">Active across platform</div>
+    </div>
+    <!-- Total Users -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #8b5cf6;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Total Users</div>
+      <div style="font-size:28px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ stats.total_users }}</div>
+      <div style="font-size:12px;color:#64748b;">Across all companies</div>
+    </div>
+  </div>
+
+  <!-- Management Section for Admin -->
+  <div class="card animate-in">
+    <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:1.5rem;">Management</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;">
+      <a href="/companies" class="card" style="padding:1.5rem;text-decoration:none;transition:all 0.2s;cursor:pointer;" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-bottom:12px;color:#3b82f6;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <div style="font-weight:600;color:#0f172a;margin-bottom:4px;">Manage Companies</div>
+        <div style="font-size:12px;color:#64748b;">Create and manage organizations</div>
+      </a>
+      <a href="/users" class="card" style="padding:1.5rem;text-decoration:none;transition:all 0.2s;cursor:pointer;" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-bottom:12px;color:#8b5cf6;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <div style="font-weight:600;color:#0f172a;margin-bottom:4px;">Manage Users</div>
+        <div style="font-size:12px;color:#64748b;">Create and manage user accounts</div>
+      </a>
+    </div>
+  </div>
+
+<!-- ========== MANAGER/OWNER/COMPANY DASHBOARD ========== -->
+{% elif user.role.value in ['manager', 'owner', 'company'] %}
+  <!-- Company Stats Cards -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem;" class="animate-in">
+    <!-- Company Name -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #3b82f6;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Company</div>
+      <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ company.name if company else 'N/A' }}</div>
+      <div style="font-size:12px;color:#64748b;">Your organization</div>
+    </div>
+    <!-- Team Members -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #8b5cf6;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Team Members</div>
+      <div style="font-size:28px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ stats.team_count }}</div>
+      <div style="font-size:12px;color:#64748b;">Including you</div>
+    </div>
+    <!-- Company Assets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #10b981;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Assets</div>
+      <div style="font-size:28px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ stats.assets_count }}</div>
+      <div style="font-size:12px;color:#64748b;">In inventory</div>
+    </div>
+    <!-- Open Tickets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #ef4444;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Open Tickets</div>
+      <div style="font-size:28px;font-weight:700;color:#ef4444;margin-bottom:8px;">{{ stats.open_tickets }}</div>
+      <div style="font-size:12px;color:#64748b;">Need attention</div>
+    </div>
+  </div>
+
+  <!-- Company Tickets Table -->
+  <div class="card animate-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
+      <div style="font-size:15px;font-weight:700;color:#0f172a;">Recent Tickets</div>
+      <div style="display:flex;gap:8px;">
+        <a href="/tickets?status=open" class="link" style="font-size:12px;">Open</a>
+        <a href="/tickets" class="link" style="font-size:12px;">View all →</a>
+      </div>
+    </div>
+    {% if recent_tickets and recent_tickets|length > 0 %}
+      <div class="table-wrap">
+        <table class="table" style="font-size:13px;">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Type</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Creator</th>
+              <th>Assigned To</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ticket in recent_tickets %}
+              <tr>
+                <td style="color:#0f172a;font-weight:500;">{{ ticket.title }}</td>
+                <td>
+                  {% if ticket.ticket_type.value == 'software_issue' %}
+                    <span class="pill" style="background:#dbeafe;color:#1e40af;font-size:11px;">💻 Software</span>
+                  {% elif ticket.ticket_type.value == 'hardware_issue' %}
+                    <span class="pill" style="background:#dcfce7;color:#166534;font-size:11px;">🖥️ Hardware</span>
+                  {% else %}
+                    <span class="pill" style="background:#fce7f3;color:#831843;font-size:11px;">🔧 Repair</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if ticket.priority.value == 'critical' %}
+                    <span class="pill pill-red" style="font-size:11px;">Critical</span>
+                  {% elif ticket.priority.value == 'high' %}
+                    <span class="pill pill-amber" style="font-size:11px;">High</span>
+                  {% elif ticket.priority.value == 'medium' %}
+                    <span class="pill pill-blue" style="font-size:11px;">Medium</span>
+                  {% else %}
+                    <span class="pill pill-slate" style="font-size:11px;">Low</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if ticket.status.value == 'open' %}
+                    <span class="pill pill-red" style="font-size:11px;">Open</span>
+                  {% elif ticket.status.value == 'in_progress' %}
+                    <span class="pill pill-amber" style="font-size:11px;">In Progress</span>
+                  {% elif ticket.status.value == 'resolved' %}
+                    <span class="pill pill-green" style="font-size:11px;">Resolved</span>
+                  {% else %}
+                    <span class="pill pill-slate" style="font-size:11px;">Closed</span>
+                  {% endif %}
+                </td>
+                <td style="font-size:12px;color:#64748b;">{{ ticket.created_by_user.email.split('@')[0] if ticket.created_by_user else '—' }}</td>
+                <td style="font-size:12px;color:#64748b;">{{ ticket.assigned_to_user.email.split('@')[0] if ticket.assigned_to_user else '—' }}</td>
+                <td class="whitespace-nowrap" style="font-size:12px;color:#94a3b8;">{{ ticket.created_at.strftime("%b %d") }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:2rem 1rem;text-align:center;">
+        <div style="font-size:32px;margin-bottom:8px;">📭</div>
+        <p style="color:#64748b;margin:0;">No company tickets yet.</p>
+      </div>
+    {% endif %}
+  </div>
+
+<!-- ========== USER DASHBOARD ========== -->
+{% else %}
+  <!-- Personal Stats Cards -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.5rem;" class="animate-in">
+    <!-- My Tickets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #8b5cf6;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">My Tickets</div>
+      <div style="font-size:28px;font-weight:700;color:#0f172a;margin-bottom:8px;">{{ stats.my_tickets_count }}</div>
+      <div style="font-size:12px;color:#64748b;">Support requests</div>
+    </div>
+    <!-- Open Tickets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #ef4444;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Open</div>
+      <div style="font-size:28px;font-weight:700;color:#ef4444;margin-bottom:8px;">{{ stats.my_open_tickets }}</div>
+      <div style="font-size:12px;color:#64748b;">Awaiting resolution</div>
+    </div>
+    <!-- Resolved Tickets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #10b981;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Resolved</div>
+      <div style="font-size:28px;font-weight:700;color:#10b981;margin-bottom:8px;">{{ stats.my_resolved_tickets }}</div>
+      <div style="font-size:12px;color:#64748b;">Completed</div>
+    </div>
+    <!-- Closed Tickets -->
+    <div class="card" style="padding:1.5rem;border-left:4px solid #64748b;">
+      <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Closed</div>
+      <div style="font-size:28px;font-weight:700;color:#64748b;margin-bottom:8px;">{{ stats.my_closed_tickets }}</div>
+      <div style="font-size:12px;color:#64748b;">No longer active</div>
+    </div>
+  </div>
+
+  <!-- Quick Action Buttons -->
+  <div style="display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap;" class="animate-in">
+    <a href="/tickets" class="btn btn-primary btn-sm">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/></svg>
+      Create Ticket
+    </a>
+  </div>
+
+  <!-- My Recent Tickets (Card View) -->
+  <div class="animate-in">
+    <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:1rem;">Recent Tickets</div>
+    {% if recent_tickets and recent_tickets|length > 0 %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;">
+        {% for ticket in recent_tickets %}
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:1.25rem;">
+            <div style="display:flex;justify-content:space-between;align-items:start;">
+              <div style="flex:1;">
+                <div style="font-weight:700;color:#0f172a;font-size:14px;margin-bottom:4px;">{{ ticket.title }}</div>
+                <div style="font-size:12px;color:#64748b;line-height:1.4;">{{ ticket.description[:80] if ticket.description else 'No description' }}...</div>
+              </div>
+              {% if ticket.status.value == 'open' %}
+                <span class="pill pill-red" style="font-size:11px;flex-shrink:0;">Open</span>
+              {% elif ticket.status.value == 'in_progress' %}
+                <span class="pill pill-amber" style="font-size:11px;flex-shrink:0;">In Progress</span>
+              {% elif ticket.status.value == 'resolved' %}
+                <span class="pill pill-green" style="font-size:11px;flex-shrink:0;">Resolved</span>
+              {% else %}
+                <span class="pill pill-slate" style="font-size:11px;flex-shrink:0;">Closed</span>
+              {% endif %}
+            </div>
+            
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              {% if ticket.ticket_type.value == 'software_issue' %}
+                <span class="pill" style="background:#dbeafe;color:#1e40af;font-size:11px;">💻 Software</span>
+              {% elif ticket.ticket_type.value == 'hardware_issue' %}
+                <span class="pill" style="background:#dcfce7;color:#166534;font-size:11px;">🖥️ Hardware</span>
+              {% else %}
+                <span class="pill" style="background:#fce7f3;color:#831843;font-size:11px;">🔧 Repair</span>
+              {% endif %}
+              
+              {% if ticket.priority.value == 'critical' %}
+                <span class="pill pill-red" style="font-size:11px;">🔴 Critical</span>
+              {% elif ticket.priority.value == 'high' %}
+                <span class="pill pill-amber" style="font-size:11px;">🟠 High</span>
+              {% elif ticket.priority.value == 'medium' %}
+                <span class="pill pill-blue" style="font-size:11px;">🔵 Medium</span>
+              {% else %}
+                <span class="pill pill-slate" style="font-size:11px;">⚪ Low</span>
+              {% endif %}
+            </div>
+
+            <div style="font-size:11px;color:#94a3b8;padding-top:8px;border-top:1px solid #e2e8f0;">
+              Created {{ ticket.created_at.strftime("%b %d, %Y") }}
+              {% if ticket.assigned_to_user %}
+                • Assigned to {{ ticket.assigned_to_user.email.split('@')[0] }}
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card empty-state" style="padding:3rem 1rem;text-align:center;">
+        <div style="font-size:40px;margin-bottom:12px;">📭</div>
+        <p style="color:#64748b;margin:0;font-size:14px;">No tickets yet. Everything looks good!</p>
+        <a href="/tickets" class="btn btn-primary btn-sm" style="margin-top:1rem;">Create your first ticket</a>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

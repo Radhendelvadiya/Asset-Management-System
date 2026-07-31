@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Admin / Developer sign-in for Asset Management platform." />
+  <title>Admin Login - Asset Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-box animate-in">
+
+      <!-- Brand -->
+      <div class="login-brand">
+        <div class="brand-logo">AM</div>
+        <div>
+          <div class="brand-text-main">Asset Management</div>
+          <div class="brand-text-sub">Platform Administration</div>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <div class="login-card">
+
+        <!-- Admin badge -->
+        <div style="display:inline-flex;align-items:center;gap:6px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.05em;margin-bottom:1rem;">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          ADMIN / DEVELOPER
+        </div>
+
+        <div class="login-title">Welcome back</div>
+        <div class="login-subtitle">Sign in to manage the platform.</div>
+
+        <form method="post" action="/admin/login" class="space-y-4" id="adminLoginForm">
+          {% if error %}
+            <div class="alert alert-error" role="alert">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {{ error }}
+            </div>
+          {% endif %}
+
+          <div>
+            <label class="label" for="admin-email">Email address</label>
+            <input
+              id="admin-email"
+              class="input"
+              type="email"
+              name="email"
+              placeholder="admin@local"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="label" for="admin-password">Password</label>
+            <div class="pw-toggle-row">
+              <input
+                id="admin-password"
+                class="input"
+                type="password"
+                name="password"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                class="btn btn-secondary"
+                type="button"
+                id="toggleAdminPwBtn"
+                onclick="toggleAdminPw()"
+                style="flex-shrink:0;min-width:64px;"
+              >Show</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full btn-lg" type="submit" style="margin-top:4px;">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Sign in
+          </button>
+        </form>
+
+        <div class="login-footer">
+          Not an admin?
+          <a class="link" href="/login">Company login →</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function toggleAdminPw() {
+      const input = document.getElementById('admin-password');
+      const btn   = document.getElementById('toggleAdminPwBtn');
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
+    }
+  </script>
+</body>
+</html>

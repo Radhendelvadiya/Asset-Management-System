@@ -1,0 +1,135 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-header animate-in">
+  <div>
+    <h1>Incoming / Outgoing</h1>
+    <p>Log asset movement entries — received or issued.</p>
+  </div>
+  {% if not admin_view and movements %}
+    <span class="pill pill-slate" style="font-size:13px;padding:6px 14px;">{{ movements|length }} Entries</span>
+  {% endif %}
+</div>
+
+{% if admin_view %}
+  <div class="card animate-in" style="max-width:520px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <svg width="20" height="20" fill="none" stroke="#f59e0b" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span style="font-size:15px;font-weight:700;color:#0f172a;">Admin Notice</span>
+    </div>
+    <p style="color:#475569;font-size:14px;">Platform admin does not belong to a company. Create a company user first to log movements.</p>
+    <a href="/companies" class="btn btn-primary btn-sm" style="margin-top:1rem;">Go to Companies</a>
+  </div>
+
+{% else %}
+  <style>
+    #movementsGrid { display:grid; gap:1.5rem; align-items:start; }
+    @media(min-width:900px){ #movementsGrid { grid-template-columns:280px 1fr; } }
+  </style>
+  <div id="movementsGrid" class="animate-in">
+
+    <!-- Add Movement Form -->
+    <div class="card" style="position:sticky;top:80px;">
+      <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">
+        <svg width="16" height="16" fill="none" stroke="#6366f1" stroke-width="2" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        Log Movement
+      </div>
+      <form method="post" action="/movements" class="space-y-3">
+        <div>
+          <label class="label" for="mv-asset">Asset</label>
+          <select id="mv-asset" class="input" name="asset_id" required>
+            {% for a in assets %}
+              <option value="{{ a.id }}">{{ a.asset_tag }} — {{ a.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="label" for="mv-type">Type</label>
+          <select id="mv-type" class="input" name="movement_type" required>
+            <option value="incoming">Incoming (received / added)</option>
+            <option value="outgoing">Outgoing (issued / removed)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="mv-qty">Quantity</label>
+          <input id="mv-qty" class="input" name="quantity" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label class="label" for="mv-ref">Reference</label>
+          <input id="mv-ref" class="input" name="reference" placeholder="PO-1234 / Ticket-88" />
+        </div>
+        <div>
+          <label class="label" for="mv-note">Note</label>
+          <textarea id="mv-note" class="input" name="note" rows="3" placeholder="Optional note" style="resize:vertical;"></textarea>
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Save Movement
+        </button>
+        <p style="font-size:11.5px;color:#94a3b8;line-height:1.5;">Incoming = received/added stock. Outgoing = assigned/issued/removed.</p>
+      </form>
+    </div>
+
+    <!-- Movement Log -->
+    <div class="card">
+      <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:1rem;">Movement Log</div>
+      {% if movements and movements|length > 0 %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Asset</th>
+                <th>Qty</th>
+                <th>Reference</th>
+                <th>Note</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in movements %}
+                <tr>
+                  <td style="font-size:12px;color:#94a3b8;white-space:nowrap;">{{ m.created_at.strftime("%b %d, %H:%M") }}</td>
+                  <td>
+                    {% if m.movement_type.value == 'incoming' %}
+                      <span class="pill pill-green">
+                        <span class="status-dot dot-green"></span>IN
+                      </span>
+                    {% else %}
+                      <span class="pill pill-amber">
+                        <span class="status-dot dot-amber"></span>OUT
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td style="font-family:monospace;font-weight:600;color:#0f172a;">#{{ m.asset_id }}</td>
+                  <td style="font-weight:600;">{{ m.quantity }}</td>
+                  <td style="color:#64748b;">{{ m.reference or "—" }}</td>
+                  <td style="color:#64748b;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ m.note or "—" }}</td>
+                  <td>
+                    <form method="post" action="/movements/{{ m.id }}/delete" onsubmit="return confirm('Delete this movement entry?')">
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <svg width="48" height="48" fill="none" stroke="#cbd5e1" stroke-width="1.5" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          <p>No movements logged yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <style>
+    @media (min-width: 900px) {
+      #movementsGrid { grid-template-columns: 280px 1fr; }
+    }
+  </style>
+{% endif %}
+
+{% endblock %}

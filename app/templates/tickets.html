@@ -1,0 +1,571 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-header animate-in">
+  <div>
+    <h1>{% if user.role.value == 'user' %}My Tickets{% else %}Support Tickets{% endif %}</h1>
+    <p>{% if user.role.value == 'user' %}View only the tickets you created.{% else %}Create and manage support tickets for your organization.{% endif %}</p>
+  </div>
+  {% if user.role.value != 'admin' %}
+    <a href="#createForm" class="btn btn-primary btn-sm">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      Create Ticket
+    </a>
+  {% endif %}
+</div>
+
+<!-- ========== CREATE TICKET FORM (NON-ADMIN ONLY) ========== -->
+{% if user.role.value != 'admin' %}
+<div class="card animate-in" id="createForm" style="margin-bottom:2rem;max-width:600px;">
+  <h3 style="margin-top:0;margin-bottom:1.5rem;color:#0f172a;">Create New Ticket</h3>
+  
+  <form id="ticketForm" method="POST" action="/tickets" onsubmit="handleTicketSubmit(event)">
+    <!-- Error Message Box -->
+    <div id="ticketFormError" class="alert alert-error" style="display:none;margin-bottom:1rem;">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="ticketErrorMsg"></span>
+    </div>
+
+    <!-- Ticket Type -->
+    <div style="margin-bottom:1.25rem;">
+      <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:14px;">Ticket Type <span style="color:#ef4444;">*</span></label>
+      <select name="ticket_type" required style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:14px;color:#0f172a;background:#fff;">
+        <option value="">Select a type...</option>
+        <option value="software_issue">Software Issue</option>
+        <option value="hardware_issue">Hardware Issue</option>
+        <option value="repair_request">Repair Request</option>
+      </select>
+    </div>
+
+    <!-- Priority -->
+    <div style="margin-bottom:1.25rem;">
+      <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:14px;">Priority <span style="color:#ef4444;">*</span></label>
+      <select name="priority" required style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:14px;color:#0f172a;background:#fff;">
+        <option value="">Select priority...</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+        <option value="critical">Critical</option>
+      </select>
+    </div>
+
+    <!-- Asset (Optional) -->
+    <div style="margin-bottom:1.25rem;">
+      <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:14px;">Asset (Optional)</label>
+      <select name="asset_id" style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:14px;color:#0f172a;background:#fff;">
+        <option value="">Not related to an asset</option>
+        {% for asset in user_assets %}
+          <option value="{{ asset.id }}">#{{ asset.asset_tag }} - {{ asset.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Title -->
+    <div style="margin-bottom:1.25rem;">
+      <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:14px;">Title <span style="color:#ef4444;">*</span></label>
+      <input type="text" name="title" required placeholder="Brief summary of the issue..." 
+             style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:14px;color:#0f172a;box-sizing:border-box;" />
+    </div>
+
+    <!-- Description -->
+    <div style="margin-bottom:1.25rem;">
+      <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:14px;">Description <span style="color:#ef4444;">*</span></label>
+      <textarea name="description" required placeholder="Provide detailed information about the issue, steps to reproduce, error messages, etc." 
+                style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:14px;color:#0f172a;box-sizing:border-box;font-family:inherit;min-height:120px;resize:vertical;"></textarea>
+    </div>
+
+    <!-- Submit Button -->
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        Create Ticket
+      </button>
+      <button type="reset" class="btn btn-secondary">Clear Form</button>
+    </div>
+  </form>
+</div>
+
+<script>
+function handleTicketSubmit(event) {
+  event.preventDefault();
+  const form = document.getElementById('ticketForm');
+  const formData = new FormData(form);
+  const errorDiv = document.getElementById('ticketFormError');
+  const errorMsg = document.getElementById('ticketErrorMsg');
+
+  // Remove empty asset_id field - only send if it has a value
+  if (!formData.get('asset_id')) {
+    formData.delete('asset_id');
+  }
+
+  fetch('/tickets', {
+    method: 'POST',
+    body: formData
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.detail || 'Error creating ticket');
+      });
+    }
+    // Success - reload page or show message
+    errorDiv.style.display = 'none';
+    form.reset();
+    setTimeout(() => location.reload(), 1000);
+  })
+  .catch(error => {
+    errorMsg.textContent = error.message;
+    errorDiv.style.display = 'flex';
+    errorDiv.scrollIntoView({ behavior: 'smooth' });
+  });
+}
+</script>
+
+<hr class="divider" style="margin:2rem 0;opacity:0.3;">
+{% endif %}
+
+<!-- ========== TICKET FILTER AND LIST ========== -->
+<div class="animate-in">
+  <!-- Filter Bar -->
+  <div style="display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap;">
+    <a href="/tickets" class="btn {% if not status_filter %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">
+      {% if user.role.value == 'user' %}All My Tickets{% else %}All{% endif %} ({{ all_tickets_count }})
+    </a>
+    <a href="/tickets?status=open" class="btn {% if status_filter == 'open' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">
+      Open ({{ open_count }})
+    </a>
+    <a href="/tickets?status=in_progress" class="btn {% if status_filter == 'in_progress' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">
+      In Progress ({{ in_progress_count }})
+    </a>
+    <a href="/tickets?status=resolved" class="btn {% if status_filter == 'resolved' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm">
+      Resolved ({{ resolved_count }})
+    </a>
+  </div>
+
+  {% if user.role.value == 'user' %}
+    <div style="margin-bottom:1rem;font-size:13px;color:#64748b;">
+      Showing only tickets created by your account.
+    </div>
+  {% endif %}
+
+  <!-- Tickets List/Table -->
+  {% if tickets and tickets|length > 0 %}
+    <!-- Desktop View (Table) -->
+    <div class="card table-wrap" style="display:none;" id="desktopView">
+      <table class="table" style="font-size:13px;">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Priority</th>
+            <th>Status</th>
+            {% if user.role.value in ['manager', 'owner', 'company'] %}
+              <th>Creator</th>
+            {% endif %}
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td style="font-weight:600;color:#0f172a;">#{{ ticket.id }}</td>
+              <td style="color:#0f172a;max-width:200px;overflow:hidden;text-overflow:ellipsis;">{{ ticket.title }}</td>
+              <td>
+                {% if ticket.ticket_type.value == 'software_issue' %}
+                  <span class="pill" style="background:#dbeafe;color:#1e40af;font-size:11px;">Software</span>
+                {% elif ticket.ticket_type.value == 'hardware_issue' %}
+                  <span class="pill" style="background:#dcfce7;color:#166534;font-size:11px;">Hardware</span>
+                {% else %}
+                  <span class="pill" style="background:#fce7f3;color:#831843;font-size:11px;">Repair</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if ticket.priority.value == 'critical' %}
+                  <span class="pill pill-red" style="font-size:11px;">Critical</span>
+                {% elif ticket.priority.value == 'high' %}
+                  <span class="pill pill-amber" style="font-size:11px;">High</span>
+                {% elif ticket.priority.value == 'medium' %}
+                  <span class="pill pill-blue" style="font-size:11px;">Medium</span>
+                {% else %}
+                  <span class="pill pill-slate" style="font-size:11px;">Low</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if ticket.status.value == 'open' %}
+                  <span class="pill pill-red" style="font-size:11px;">Open</span>
+                {% elif ticket.status.value == 'in_progress' %}
+                  <span class="pill pill-amber" style="font-size:11px;">In Progress</span>
+                {% elif ticket.status.value == 'resolved' %}
+                  <span class="pill pill-green" style="font-size:11px;">Resolved</span>
+                {% else %}
+                  <span class="pill pill-slate" style="font-size:11px;">Closed</span>
+                {% endif %}
+              </td>
+              {% if user.role.value in ['manager', 'owner', 'company'] %}
+                <td style="font-size:12px;color:#64748b;">{{ ticket.created_by.email.split('@')[0] if ticket.created_by else '—' }}</td>
+              {% endif %}
+              <td class="whitespace-nowrap" style="font-size:12px;color:#94a3b8;">{{ ticket.created_at.strftime("%b %d") }}</td>
+              <td>
+                <a href="#" onclick="viewTicketDetail({{ ticket.id }}); return false;" class="link" style="font-size:12px;">View</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile View (Cards) -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem;" id="mobileView">
+      {% for ticket in tickets %}
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:1.25rem;">
+          <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
+            <div>
+              <div style="font-weight:700;color:#0f172a;font-size:14px;">{{ ticket.title }}</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:4px;">#{{ ticket.id }}</div>
+            </div>
+            {% if ticket.status.value == 'open' %}
+              <span class="pill pill-red" style="font-size:11px;flex-shrink:0;">Open</span>
+            {% elif ticket.status.value == 'in_progress' %}
+              <span class="pill pill-amber" style="font-size:11px;flex-shrink:0;">In Progress</span>
+            {% elif ticket.status.value == 'resolved' %}
+              <span class="pill pill-green" style="font-size:11px;flex-shrink:0;">Resolved</span>
+            {% else %}
+              <span class="pill pill-slate" style="font-size:11px;flex-shrink:0;">Closed</span>
+            {% endif %}
+          </div>
+
+          {% if ticket.description %}
+            <div style="font-size:13px;color:#64748b;line-height:1.4;">{{ ticket.description[:100] }}...</div>
+          {% endif %}
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            {% if ticket.ticket_type.value == 'software_issue' %}
+              <span class="pill" style="background:#dbeafe;color:#1e40af;font-size:11px;">Software</span>
+            {% elif ticket.ticket_type.value == 'hardware_issue' %}
+              <span class="pill" style="background:#dcfce7;color:#166534;font-size:11px;">Hardware</span>
+            {% else %}
+              <span class="pill" style="background:#fce7f3;color:#831843;font-size:11px;">Repair</span>
+            {% endif %}
+
+            {% if ticket.priority.value == 'critical' %}
+              <span class="pill pill-red" style="font-size:11px;">Critical</span>
+            {% elif ticket.priority.value == 'high' %}
+              <span class="pill pill-amber" style="font-size:11px;">High</span>
+            {% elif ticket.priority.value == 'medium' %}
+              <span class="pill pill-blue" style="font-size:11px;">Medium</span>
+            {% else %}
+              <span class="pill pill-slate" style="font-size:11px;">Low</span>
+            {% endif %}
+          </div>
+
+          <div style="font-size:11px;color:#94a3b8;padding-top:8px;border-top:1px solid #e2e8f0;">
+            {% if user.role.value != 'user' %}
+              By {{ ticket.created_by.email.split('@')[0] if ticket.created_by else 'Unknown' }}
+            {% else %}
+              Created {{ ticket.created_at.strftime("%b %d, %Y") }}
+            {% endif %}
+          </div>
+
+          <a href="#" onclick="viewTicketDetail({{ ticket.id }}); return false;" class="btn btn-secondary btn-sm">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            View Details
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+
+  {% else %}
+    <!-- Empty State -->
+    <div class="card empty-state" style="padding:3rem 1rem;text-align:center;">
+      <p style="color:#64748b;margin:0;font-size:16px;">
+        {% if user.role.value == 'user' %}
+          No tickets yet. Everything looks good!
+        {% else %}
+          No tickets matching this filter.
+        {% endif %}
+      </p>
+      {% if user.role.value == 'user' %}
+        <a href="#createForm" class="btn btn-primary btn-sm" style="margin-top:1rem;">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Create Your First Ticket
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- ========== TICKET DETAIL MODAL ========== -->
+<div id="ticketModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;padding:1rem;overflow-y:auto;backdrop-filter:blur(2px);">
+  <div class="card" style="max-width:700px;margin:2rem auto;animation:slideIn 0.3s ease-out;">
+    <!-- Header with Title and Close Button -->
+    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid #e2e8f0;">
+      <div>
+        <h2 id="ticketModalTitle" style="margin:0;color:#0f172a;font-size:20px;"></h2>
+        <div id="ticketModalId" style="font-size:12px;color:#94a3b8;margin-top:4px;"></div>
+      </div>
+      <button onclick="closeTicketModal()" style="background:none;border:none;font-size:24px;cursor:pointer;color:#94a3b8;padding:0;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">✕</button>
+    </div>
+    
+    <!-- Modal Content -->
+    <div id="ticketModalContent" style="font-size:14px;color:#64748b;line-height:1.6;">
+      <!-- Content will be inserted here by JavaScript -->
+    </div>
+  </div>
+</div>
+
+<script>
+// User role from template
+const USER_ROLE = "{{ user.role.value }}";
+const CAN_MANAGE_TICKETS = ['manager', 'owner', 'company'].includes(USER_ROLE);
+
+// Responsive view toggle
+function setupResponsiveView() {
+  const desktopView = document.getElementById('desktopView');
+  const mobileView = document.getElementById('mobileView');
+  
+  // Only set up view toggling if both views exist
+  if (!desktopView || !mobileView) {
+    return;
+  }
+  
+  function updateView() {
+    if (window.innerWidth >= 900) {
+      desktopView.style.display = 'block';
+      mobileView.style.display = 'none';
+    } else {
+      desktopView.style.display = 'none';
+      mobileView.style.display = 'grid';
+    }
+  }
+  
+  updateView();
+  window.addEventListener('resize', updateView);
+}
+
+function formatDate(dateString) {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function getStatusColor(status) {
+  const statusColors = {
+    'open': { bg: '#fee2e2', color: '#991b1b', text: 'Open' },
+    'in_progress': { bg: '#fef3c7', color: '#92400e', text: 'In Progress' },
+    'resolved': { bg: '#dcfce7', color: '#166534', text: 'Resolved' },
+    'closed': { bg: '#f3f4f6', color: '#374151', text: 'Closed' }
+  };
+  return statusColors[status] || statusColors['open'];
+}
+
+function getPriorityColor(priority) {
+  const priorityColors = {
+    'low': { bg: '#f3f4f6', color: '#374151', text: 'Low' },
+    'medium': { bg: '#dbeafe', color: '#1e40af', text: 'Medium' },
+    'high': { bg: '#fed7aa', color: '#b45309', text: 'High' },
+    'critical': { bg: '#fee2e2', color: '#991b1b', text: 'Critical' }
+  };
+  return priorityColors[priority] || priorityColors['low'];
+}
+
+function getTicketTypeLabel(type) {
+  const types = {
+    'software_issue': 'Software Issue',
+    'hardware_issue': 'Hardware Issue',
+    'repair_request': 'Repair Request'
+  };
+  return types[type] || type;
+}
+
+function viewTicketDetail(ticketId) {
+  const modal = document.getElementById('ticketModal');
+  const title = document.getElementById('ticketModalTitle');
+  const ticketId_el = document.getElementById('ticketModalId');
+  const content = document.getElementById('ticketModalContent');
+  
+  fetch(`/tickets/${ticketId}`, {
+    method: 'GET',
+    credentials: 'include',  // Include cookies in the request
+    headers: {
+      'Accept': 'application/json'
+    }
+  })
+    .then(r => {
+      if (!r.ok) throw new Error('Failed to load ticket');
+      return r.json();
+    })
+    .then(ticket => {
+      const statusColor = getStatusColor(ticket.status);
+      const priorityColor = getPriorityColor(ticket.priority);
+      const typeLabel = getTicketTypeLabel(ticket.ticket_type);
+      
+      title.textContent = ticket.title;
+      ticketId_el.textContent = '#' + ticket.id;
+      
+      let html = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:4px;">Type</div>
+            <div style="font-size:14px;color:#0f172a;font-weight:500;">${typeLabel}</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:4px;">Priority</div>
+            <span style="display:inline-block;padding:4px 10px;border-radius:4px;background:${priorityColor.bg};color:${priorityColor.color};font-size:12px;font-weight:600;">${priorityColor.text}</span>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:4px;">Status</div>
+            <span style="display:inline-block;padding:4px 10px;border-radius:4px;background:${statusColor.bg};color:${statusColor.color};font-size:12px;font-weight:600;">${statusColor.text}</span>
+          </div>
+          <div>
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:4px;">Created</div>
+            <div style="font-size:14px;color:#0f172a;">${formatDate(ticket.created_at)}</div>
+          </div>
+        </div>
+        
+        <hr style="margin:1rem 0;opacity:0.2;border:none;border-top:1px solid #e2e8f0;">
+        
+        <div style="margin-bottom:1.5rem;">
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:8px;">Description</div>
+          <div style="background:#f8fafc;padding:1rem;border-radius:6px;border-left:3px solid #3b82f6;white-space:pre-wrap;word-wrap:break-word;">${escapeHtml(ticket.description)}</div>
+        </div>
+      `;
+      
+      // Show creator and assigned info for managers/owners/company
+      if (CAN_MANAGE_TICKETS) {
+        html += `
+          <div style="margin-bottom:1.5rem;">
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:4px;">Created By</div>
+            <div style="font-size:14px;color:#0f172a;">${ticket.created_by_user ? ticket.created_by_user.email : 'Unknown'}</div>
+          </div>
+        `;
+      }
+      
+      // Show resolution notes if they exist
+      if (ticket.resolution_notes) {
+        html += `
+          <div style="margin-bottom:1.5rem;">
+            <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;margin-bottom:8px;">Resolution Notes</div>
+            <div style="background:#f0fdf4;padding:1rem;border-radius:6px;border-left:3px solid #10b981;white-space:pre-wrap;word-wrap:break-word;">${escapeHtml(ticket.resolution_notes)}</div>
+          </div>
+        `;
+      }
+      
+      // Show resolve form only for managers/owners/company if ticket is not resolved/closed
+      if (CAN_MANAGE_TICKETS && ticket.status !== 'resolved' && ticket.status !== 'closed') {
+        html += `
+          <hr style="margin:1rem 0;opacity:0.2;border:none;border-top:1px solid #e2e8f0;">
+          
+          <div style="background:#f8fafc;padding:1.5rem;border-radius:6px;border:1px solid #e2e8f0;">
+            <h4 style="margin:0 0 1rem 0;color:#0f172a;font-size:14px;">Resolve Ticket</h4>
+            <form id="resolveForm" onsubmit="handleResolveSubmit(event, ${ticket.id})">
+              <div style="margin-bottom:1rem;">
+                <label style="display:block;font-weight:600;color:#0f172a;margin-bottom:0.5rem;font-size:13px;">Remarks</label>
+                <textarea name="remarks" placeholder="Add resolution details..." 
+                          style="width:100%;padding:0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:13px;color:#0f172a;box-sizing:border-box;font-family:inherit;min-height:100px;resize:vertical;"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="submit" class="btn btn-primary btn-sm">
+                  <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+                  Mark as Resolved
+                </button>
+                <button type="button" onclick="closeTicketModal()" class="btn btn-secondary btn-sm">Close</button>
+              </div>
+            </form>
+          </div>
+        `;
+      } else if (CAN_MANAGE_TICKETS) {
+        // Show close button for completed tickets
+        html += `
+          <div style="display:flex;gap:8px;margin-top:1.5rem;">
+            <button type="button" onclick="closeTicketModal()" class="btn btn-secondary btn-sm">Close</button>
+          </div>
+        `;
+      }
+      
+      content.innerHTML = html;
+      modal.style.display = 'flex';
+      modal.style.justifyContent = 'center';
+      modal.style.alignItems = 'flex-start';
+    })
+    .catch(e => {
+      content.innerHTML = '<div style="padding:1rem;background:#fee2e2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;">Error loading ticket details. Please try again.</div>';
+      modal.style.display = 'flex';
+    });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function handleResolveSubmit(event, ticketId) {
+  event.preventDefault();
+  const form = event.target;
+  const remarks = form.querySelector('textarea[name="remarks"]').value;
+  
+  // Submit resolution
+  fetch(`/tickets/${ticketId}/resolve`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: `remarks=${encodeURIComponent(remarks)}`
+  })
+  .then(r => {
+    if (!r.ok) throw new Error('Failed to resolve ticket');
+    closeTicketModal();
+    // Reload page to show updated ticket list
+    setTimeout(() => location.reload(), 500);
+  })
+  .catch(e => {
+    alert('Error: ' + e.message);
+  });
+}
+
+function closeTicketModal() {
+  document.getElementById('ticketModal').style.display = 'none';
+}
+
+// Close modal on background click
+document.addEventListener('DOMContentLoaded', function() {
+  const modal = document.getElementById('ticketModal');
+  if (modal) {
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) closeTicketModal();
+    });
+  }
+  setupResponsiveView();
+});
+</script>
+
+<style>
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+</style>
+
+{% endblock %}

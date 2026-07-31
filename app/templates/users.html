@@ -1,0 +1,411 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header animate-in">
+  <div>
+    <h1>User Management</h1>
+    {% if not admin_view %}
+      {% if user_role == "manager" %}
+        <p>Showing <strong>User</strong> accounts. You can create and manage users in your company.</p>
+      {% elif user_role == "owner" %}
+        <p>Showing <strong>Owner, Manager, and User</strong> accounts. You manage your company's team.</p>
+      {% elif user_role == "company" %}
+        <p>Showing all users in your company. As Company Admin, you have full user management access.</p>
+      {% else %}
+        <p>Create, manage, and monitor all user accounts.</p>
+      {% endif %}
+    {% else %}
+      <p>Create, manage, and monitor all user accounts.</p>
+    {% endif %}
+  </div>
+  {% if users %}
+    <span class="pill pill-purple" style="font-size:13px;padding:6px 14px;">
+      {{ users|length }} User{{ 's' if users|length != 1 else '' }}
+    </span>
+  {% endif %}
+</div>
+
+<style>
+  .users-grid { display:grid; grid-template-columns:1fr; gap:1.5rem; align-items:start; }
+  @media(min-width:900px){ .users-grid { grid-template-columns:300px 1fr; } }
+  @media(min-width:1100px){ .users-grid { grid-template-columns:320px 1fr; } }
+</style>
+<div class="users-grid animate-in">
+
+  <!-- ── Add User Form ────────────────────────────────── -->
+  <div class="card" style="position:sticky;top:80px;">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;">
+      <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;flex-shrink:0;">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </div>
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#0f172a;line-height:1.2;">Add New User</div>
+        <div style="font-size:12px;color:#94a3b8;">Fill in details below</div>
+      </div>
+    </div>
+
+    <form method="post" action="/users" class="space-y-3" id="addUserForm" onsubmit="return handleUserFormSubmit(event)">
+      <!-- Error message display -->
+      <div id="formErrorMsg" style="display:none;padding:10px;background:#fee2e2;border:1px solid #fca5a5;border-radius:6px;color:#991b1b;font-size:13px;font-weight:500;"></div>
+      
+      <div>
+        <label class="label" for="new-email">Email address</label>
+        <input id="new-email" class="input" name="email" type="email" placeholder="user@company.com" required />
+      </div>
+      <div>
+        <label class="label" for="new-fullname">Full name</label>
+        <input id="new-fullname" class="input" name="full_name" placeholder="e.g. John Doe" />
+      </div>
+      <div>
+        <label class="label" for="new-role">Role</label>
+        <select id="new-role" class="input" name="role" required>
+          {% if admin_view %}
+            <option value="admin">Admin (Super User)</option>
+            <option value="company">Company Admin</option>
+            <option value="owner">Owner</option>
+            <option value="manager">Manager</option>
+            <option value="user" selected>User</option>
+          {% elif user_role == "company" %}
+            <option value="owner">Owner</option>
+            <option value="manager">Manager</option>
+            <option value="user" selected>User</option>
+          {% elif user_role == "owner" %}
+            <option value="manager">Manager</option>
+            <option value="user" selected>User</option>
+          {% elif user_role == "manager" %}
+            <option value="user" selected>User</option>
+          {% else %}
+            <option value="user" selected>User</option>
+          {% endif %}
+        </select>
+      </div>
+      {% if not admin_view %}
+      {% endif %}
+      {% if admin_view %}
+      <div>
+        <label class="label" for="new-company">
+          Company
+          <span style="color:#94a3b8;font-weight:400;text-transform:none;font-size:11px;"> — select for company-scoped roles</span>
+        </label>
+        <select id="new-company" class="input" name="company_id">
+          <option value="">— Select company —</option>
+          {% for c in companies %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div>
+        <label class="label" for="newUserPassword">Temporary password</label>
+        <div class="pw-toggle-row">
+          <input id="newUserPassword" class="input" name="password" type="password" placeholder="Set a password" required />
+          <button class="btn btn-secondary btn-sm" type="button" id="showNewPwBtn" onclick="toggleNewUserPassword()" style="flex-shrink:0;min-width:58px;">Show</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" type="submit" style="margin-top:6px;">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Create User
+      </button>
+      <p style="font-size:11.5px;color:#94a3b8;line-height:1.5;">💡 Keep Company &amp; Owner accounts limited to leadership.</p>
+    </form>
+  </div>
+
+  <!-- ── User List ──────────────────────────────────── -->
+  <div class="card" style="padding:1.25rem;">
+
+    <!-- Card header with search -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:1rem;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <svg width="16" height="16" fill="none" stroke="#6366f1" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span style="font-size:15px;font-weight:700;color:#0f172a;">User List</span>
+      </div>
+      <div class="search-wrap" style="max-width:240px;min-width:150px;">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input class="search-input" id="userSearch" type="text" placeholder="Search users…" oninput="filterUsers()" />
+      </div>
+    </div>
+
+    {% if users and users|length > 0 %}
+
+    <!-- ── Desktop Table ─────────────────────── -->
+    <div class="user-table-desktop table-wrap">
+      <table class="table" id="usersTable">
+        <thead>
+          <tr>
+            <th>User</th>
+            {% if admin_view %}<th>Company</th>{% endif %}
+            <th>Role</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          {% set initials = (u.full_name or u.email)[:1] | upper %}
+          {% set avatar_colors = ['avatar-purple','avatar-teal','avatar-orange','avatar-rose','avatar-slate'] %}
+          {% set acolor = avatar_colors[loop.index0 % 5] %}
+          <tr class="user-row" data-search="{{ (u.email ~ ' ' ~ (u.full_name or '')) | lower }}">
+
+            <!-- User -->
+            <td style="min-width:200px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="avatar {{ acolor }}">{{ initials }}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:600;color:#0f172a;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px;">{{ u.email }}</div>
+                  {% if u.full_name %}
+                  <div style="font-size:11.5px;color:#94a3b8;margin-top:1px;">{{ u.full_name }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+
+            <!-- Company (admin only) -->
+            {% if admin_view %}
+            <td>
+              {% set cname = company_name_by_id[u.company_id] if (u.company_id and u.company_id in company_name_by_id) else "" %}
+              {% if cname %}
+                <span class="pill pill-company" title="{{ cname }}" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;">
+                  <span class="status-dot dot-slate" style="background:#6366f1;"></span>
+                  {{ cname }}
+                </span>
+              {% else %}
+                <span class="pill pill-slate">
+                  <span class="status-dot dot-slate"></span>
+                  System
+                </span>
+              {% endif %}
+            </td>
+            {% endif %}
+
+            <!-- Role -->
+            <td>
+              {% set rv = u.role.value | lower %}
+              <span class="pill pill-{{ rv }}">{{ rv | upper }}</span>
+            </td>
+
+            <!-- Status -->
+            <td>
+              {% if u.is_active %}
+                <span class="pill pill-green">
+                  <span class="status-dot dot-green"></span>Active
+                </span>
+              {% else %}
+                <span class="pill pill-red">
+                  <span class="status-dot dot-red"></span>Inactive
+                </span>
+              {% endif %}
+            </td>
+
+            <!-- Created -->
+            <td style="color:#94a3b8;font-size:12px;white-space:nowrap;">
+              {{ u.created_at.strftime("%b %d, %Y") if u.created_at else "—" }}
+            </td>
+
+            <td style="white-space:nowrap;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+              {% set can_change_pw = (admin_view or (user_role == "company") or (user_role == "owner" and u.role.value in ["manager", "user"]) or (user_role == "manager" and u.role.value == "user")) %}
+              {% if can_change_pw %}
+              <div class="pw-anchor" id="pwAnchor_{{ u.id }}">
+                <button class="btn btn-secondary btn-sm" type="button"
+                  data-uid="{{ u.id }}"
+                  onclick="togglePwDropdown(this.dataset.uid)"
+                  style="gap:4px;">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  Password
+                </button>
+                <div class="pw-dropdown" id="pwDrop_{{ u.id }}">
+                  <div style="font-weight:700;font-size:12px;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em;">Change password</div>
+                  <form method="post" action="/users/{{ u.id }}/password">
+                    <div class="pw-toggle-row" style="margin-bottom:8px;">
+                      <input class="input js-pw" name="new_password" type="password" placeholder="New password" required style="font-size:13px;padding:8px 12px;" />
+                      <button class="btn btn-secondary btn-sm" type="button" onclick="toggleRowPw(this)" style="flex-shrink:0;">Show</button>
+                    </div>
+                    <button class="btn btn-primary btn-full btn-sm" type="submit">Update Password</button>
+                  </form>
+                </div>
+              </div>
+              {% endif %}
+              {% if u.id != user.id %}
+                {% set can_delete = (admin_view or (user_role == "company") or (user_role == "owner" and u.role.value != "company" and u.role.value != "owner") or (user_role == "manager" and u.role.value == "user")) %}
+                {% if can_delete %}
+                <form method="post" action="/users/{{ u.id }}/delete" style="display:inline;"
+                  data-email="{{ u.email }}"
+                  onsubmit="return confirm('Delete ' + this.dataset.email + '? This cannot be undone.')">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+                {% else %}
+                <span class="pill pill-slate" style="font-size:11px;padding:4px 10px;">Cannot delete</span>
+                {% endif %}
+              {% else %}
+              <span class="pill pill-slate" style="font-size:11px;padding:4px 10px;">You</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ── Mobile Cards ──────────────────────── -->
+    <div class="user-card-mobile" id="userCardsMobile">
+      {% for u in users %}
+      {% set initials = (u.full_name or u.email)[:1] | upper %}
+      {% set avatar_colors = ['avatar-purple','avatar-teal','avatar-orange','avatar-rose','avatar-slate'] %}
+      {% set acolor = avatar_colors[loop.index0 % 5] %}
+      <div class="user-card-item user-row" data-search="{{ (u.email ~ ' ' ~ (u.full_name or '')) | lower }}">
+        <div class="avatar {{ acolor }}" style="margin-top:2px;flex-shrink:0;">{{ initials }}</div>
+        <div class="user-card-details">
+          <div class="user-card-email">{{ u.email }}</div>
+          {% if u.full_name %}<div class="user-card-name">{{ u.full_name }}</div>{% endif %}
+          <div class="user-card-meta">
+            {% set rv = u.role.value | lower %}
+            <span class="pill pill-{{ rv }}">{{ rv | upper }}</span>
+            {% if u.is_active %}
+              <span class="pill pill-green"><span class="status-dot dot-green"></span>Active</span>
+            {% else %}
+              <span class="pill pill-red"><span class="status-dot dot-red"></span>Inactive</span>
+            {% endif %}
+            {% if admin_view %}
+              {% set cname = company_name_by_id[u.company_id] if (u.company_id and u.company_id in company_name_by_id) else "" %}
+              {% if cname %}
+                <span class="pill pill-company" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;">{{ cname }}</span>
+              {% endif %}
+            {% endif %}
+          </div>
+          <div class="user-card-actions">
+            {% set can_change_pw = (admin_view or (user_role == "company") or (user_role == "owner" and u.role.value in ["manager", "user"]) or (user_role == "manager" and u.role.value == "user")) %}
+            {% if can_change_pw %}
+            <div class="pw-anchor" id="pwAnchorM_{{ u.id }}">
+              <button class="btn btn-secondary btn-sm" type="button" onclick="togglePwDropdown('M_{{ u.id }}')">🔑 Password</button>
+              <div class="pw-dropdown" id="pwDropM_{{ u.id }}">
+                <div style="font-weight:700;font-size:12px;color:#475569;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em;">Change password</div>
+                <form method="post" action="/users/{{ u.id }}/password">
+                  <div class="pw-toggle-row" style="margin-bottom:8px;">
+                    <input class="input js-pw" name="new_password" type="password" placeholder="New password" required style="font-size:13px;padding:8px 12px;" />
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="toggleRowPw(this)" style="flex-shrink:0;">Show</button>
+                  </div>
+                  <button class="btn btn-primary btn-full btn-sm" type="submit">Update Password</button>
+                </form>
+              </div>
+            </div>
+            {% endif %}
+            {% if u.id != user.id %}
+              {% set can_delete = (admin_view or (user_role == "company") or (user_role == "owner" and u.role.value != "company" and u.role.value != "owner") or (user_role == "manager" and u.role.value == "user")) %}
+              {% if can_delete %}
+              <form method="post" action="/users/{{ u.id }}/delete" onsubmit="return confirm('Delete {{ u.email }}? This cannot be undone.')">
+                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+              </form>
+              {% else %}
+              <span class="pill pill-slate" style="font-size:11px;padding:4px 10px;">Cannot delete</span>
+              {% endif %}
+            {% else %}
+            <span class="pill pill-slate" style="font-size:11px;padding:4px 10px;">You</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- No results message -->
+    <div id="noResults" style="display:none;" class="empty-state">
+      <svg width="36" height="36" fill="none" stroke="#cbd5e1" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <p>No users match your search.</p>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <svg width="48" height="48" fill="none" stroke="#cbd5e1" stroke-width="1.5" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <p>No users yet. Create one using the form.</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function handleUserFormSubmit(event) {
+    event.preventDefault();
+    
+    // Get form data
+    const form = document.getElementById('addUserForm');
+    const formData = new FormData(form);
+    
+    // Clear previous error
+    const errorDiv = document.getElementById('formErrorMsg');
+    errorDiv.style.display = 'none';
+    errorDiv.textContent = '';
+    
+    // Submit form via fetch
+    fetch('/users', {
+      method: 'POST',
+      body: formData
+    })
+    .then(response => {
+      if (!response.ok) {
+        return response.json().then(data => {
+          throw new Error(data.detail || 'Error creating user');
+        });
+      }
+      // Success - redirect
+      window.location.href = '/users';
+    })
+    .catch(error => {
+      // Show error message
+      errorDiv.textContent = '❌ ' + error.message;
+      errorDiv.style.display = 'block';
+      // Scroll to error
+      errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    
+    return false;
+  }
+
+  function toggleNewUserPassword() {
+    const input = document.getElementById('newUserPassword');
+    const btn   = document.getElementById('showNewPwBtn');
+    const hidden = input.type === 'password';
+    input.type = hidden ? 'text' : 'password';
+    btn.textContent = hidden ? 'Hide' : 'Show';
+  }
+
+  function toggleRowPw(btn) {
+    const wrap  = btn.closest('.pw-toggle-row');
+    const input = wrap.querySelector('.js-pw');
+    const hidden = input.type === 'password';
+    input.type = hidden ? 'text' : 'password';
+    btn.textContent = hidden ? 'Hide' : 'Show';
+  }
+
+  function togglePwDropdown(userId) {
+    const drop = document.getElementById('pwDrop_' + userId);
+    if (drop) drop.classList.toggle('open');
+  }
+
+  // Close dropdowns on outside click
+  document.addEventListener('click', function(e) {
+    document.querySelectorAll('.pw-dropdown.open').forEach(function(d) {
+      const anchor = d.closest('.pw-anchor');
+      if (anchor && !anchor.contains(e.target)) d.classList.remove('open');
+    });
+  });
+
+  // Live search
+  function filterUsers() {
+    const q = document.getElementById('userSearch').value.toLowerCase().trim();
+    const rows = document.querySelectorAll('.user-row');
+    let visible = 0;
+    rows.forEach(function(row) {
+      const text = (row.dataset.search || row.innerText).toLowerCase();
+      const show = !q || text.includes(q);
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    const noResults = document.getElementById('noResults');
+    if (noResults) noResults.style.display = visible === 0 && q ? '' : 'none';
+  }
+</script>
+{% endblock %}

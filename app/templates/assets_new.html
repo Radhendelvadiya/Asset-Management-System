@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-header animate-in">
+  <div>
+    <h1>{% if user.role.value == 'user' %}My Assets{% else %}Assets{% endif %}</h1>
+    <p>{% if user.role.value == 'user' %}Request and manage your personal assets.{% else %}Add and manage your company's assets.{% endif %}</p>
+  </div>
+</div>
+
+{% if admin_view %}
+  <div class="card animate-in" style="max-width:520px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <span style="font-size:15px;font-weight:700;color:#0f172a;">Admin Notice</span>
+    </div>
+    <p style="color:#475569;font-size:14px;">Platform admin does not belong to a company. Please create a company and a company user first.</p>
+  </div>
+
+{% elif user.role.value == 'user' %}
+  <div class="card animate-in">
+    {% if grouped_assets %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.25rem;align-items:start;">
+        {% for group in grouped_assets %}
+          <div class="card" style="height:100%;display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1rem;">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:#0f172a;">{{ group.category }}</div>
+                <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Category group</div>
+              </div>
+              <span class="pill pill-slate" style="font-size:11px;">{{ group.assets|length }} Asset{{ 's' if group.assets|length != 1 else '' }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:1rem;flex:1;">
+              {% for asset in group.assets %}
+                <div class="card" style="padding:1rem;background:#f8fafc;border:1px solid #e2e8f0;">
+                  <div style="display:flex;justify-content:space-between;align-items:start;gap:1rem;margin-bottom:1rem;">
+                    <div>
+                      <div style="font-size:15px;font-weight:700;color:#0f172a;">{{ asset.name }}</div>
+                      <div style="font-size:13px;color:#64748b;margin-top:4px;">{{ asset.asset_tag }}</div>
+                    </div>
+                    <span class="pill pill-green" style="font-size:11px;">Assigned</span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>No assets assigned yet.</p>
+    {% endif %}
+  </div>
+
+{% else %}
+  <div class="card animate-in">
+    {% if grouped_assets %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.25rem;align-items:start;">
+        {% for group in grouped_assets %}
+          <div class="card" style="height:100%;display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1rem;">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:#0f172a;">{{ group.category }}</div>
+                <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Category group</div>
+              </div>
+              <span class="pill pill-slate" style="font-size:11px;">{{ group.assets|length }} Asset{{ 's' if group.assets|length != 1 else '' }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:1rem;flex:1;">
+              {% for asset in group.assets %}
+                <div class="card" style="padding:1rem;background:#f8fafc;border:1px solid #e2e8f0;">
+                  <div style="display:flex;justify-content:space-between;align-items:start;gap:1rem;margin-bottom:1rem;">
+                    <div>
+                      <div style="font-size:15px;font-weight:700;color:#0f172a;">{{ asset.name }}</div>
+                      <div style="font-size:13px;color:#64748b;margin-top:4px;">{{ asset.asset_tag }}</div>
+                    </div>
+                    <span class="pill pill-{{ 'green' if asset.status.value == 'active' else 'amber' if asset.status.value == 'retired' else 'red' }}" style="font-size:11px;">{{ asset.status.value|capitalize }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>No assets in inventory.</p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}
